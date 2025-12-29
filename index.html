@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Arial', sans-serif;
+        }
+
+        .game-container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+        }
+
+        .score {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            color: #555;
+            font-weight: bold;
+        }
+
+        canvas {
+            border: 3px solid #333;
+            background: #f0f0f0;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .controls {
+            margin-top: 20px;
+            color: #666;
+            font-size: 1em;
+        }
+
+        .game-over, .start-screen {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 1000;
+        }
+
+        .game-over.show, .start-screen.show {
+            display: block;
+        }
+
+        .game-over h2, .start-screen h2 {
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .game-over button, .start-screen button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2em;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .game-over button:hover, .start-screen button:hover {
+            background: #45a049;
+        }
+
+        .start-screen p {
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🐍 Snake Game</h1>
+        <div class="score">Score: <span id="score">0</span></div>
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+        <div class="controls">
+            use arrows on keyboard to control the snake
+        </div>
+    </div>
+
+    <div class="start-screen show" id="startScreen">
+        <h2>🐍 snake game</h2>
+        <p>use arrows on keyboard to control the snake</p>
+        <button onclick="startGame()">start game</button>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <h2>Game Over!</h2>
+        <p>Your score: <span id="finalScore">0</span></p>
+        <button onclick="restartGame()">Play again</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const gameOverElement = document.getElementById('gameOver');
+        const finalScoreElement = document.getElementById('finalScore');
+        const startScreenElement = document.getElementById('startScreen');
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        let snake = [
+            {x: 10, y: 10}
+        ];
+        let velocity = {x: 0, y: 0};
+        let food = {};
+        let score = 0;
+        let gameRunning = false;
+        let gameStarted = false;
+
+        // Генерация случайной позиции для еды
+        function randomFood() {
+            food = {
+                x: Math.floor(Math.random() * tileCount),
+                y: Math.floor(Math.random() * tileCount)
+            };
+        }
+
+        // Отрисовка игры
+        function drawGame() {
+            // Очистка canvas
+            ctx.fillStyle = '#f0f0f0';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Отрисовка змейки (красного цвета)
+            ctx.fillStyle = '#ff0000';
+            for (let segment of snake) {
+                ctx.fillRect(segment.x * gridSize, segment.y * gridSize, gridSize - 2, gridSize - 2);
+            }
+
+            // Отрисовка яблока
+            ctx.fillStyle = '#00ff00';
+            ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize - 2, gridSize - 2);
+        }
+
+        // Обновление игры
+        function updateGame() {
+            if (!gameRunning) return;
+
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:157',message:'updateGame START',data:{velocity:velocity,snakeHead:snake[0],snakeLength:snake.length,gameRunning:gameRunning},timestamp:Date.now(),sessionId:'debug-session',runId:'post-fix',hypothesisId:'A,B'})}).catch(()=>{});
+            // #endregion
+
+            // Не двигать змейку, пока не нажата клавиша
+            if (velocity.x === 0 && velocity.y === 0) return;
+
+            // Движение змейки
+            const head = {
+                x: snake[0].x + velocity.x,
+                y: snake[0].y + velocity.y
+            };
+
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:164',message:'New head created',data:{newHead:head,oldHead:snake[0],velocity:velocity,headsSame:head.x===snake[0].x&&head.y===snake[0].y},timestamp:Date.now(),sessionId:'debug-session',runId:'initial',hypothesisId:'A,D'})}).catch(()=>{});
+            // #endregion
+
+            // Проверка столкновения со стенами
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                // #region agent log
+                fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:168',message:'Wall collision detected',data:{head:head,tileCount:tileCount},timestamp:Date.now(),sessionId:'debug-session',runId:'initial',hypothesisId:'B'})}).catch(()=>{});
+                // #endregion
+                gameOver();
+                return;
+            }
+
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:173',message:'Before self-collision check',data:{head:head,snake:snake,snakeLength:snake.length},timestamp:Date.now(),sessionId:'debug-session',runId:'initial',hypothesisId:'A,D'})}).catch(()=>{});
+            // #endregion
+
+            // Проверка столкновения с собой
+            for (let segment of snake) {
+                if (head.x === segment.x && head.y === segment.y) {
+                    // #region agent log
+                    fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:175',message:'Self collision detected',data:{head:head,collidedSegment:segment,snake:snake},timestamp:Date.now(),sessionId:'debug-session',runId:'initial',hypothesisId:'A,D'})}).catch(()=>{});
+                    // #endregion
+                    gameOver();
+                    return;
+                }
+            }
+
+            snake.unshift(head);
+
+            // Проверка поедания яблока
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                scoreElement.textContent = score;
+                randomFood();
+            } else {
+                snake.pop();
+            }
+        }
+
+        // Конец игры
+        function gameOver() {
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:193',message:'gameOver called',data:{score:score,gameRunning:gameRunning,snake:snake,velocity:velocity},timestamp:Date.now(),sessionId:'debug-session',runId:'initial',hypothesisId:'E'})}).catch(()=>{});
+            // #endregion
+            gameRunning = false;
+            finalScoreElement.textContent = score;
+            gameOverElement.classList.add('show');
+        }
+
+        // Начало игры
+        function startGame() {
+            snake = [{x: 10, y: 10}];
+            velocity = {x: 0, y: 0};
+            score = 0;
+            scoreElement.textContent = score;
+            gameRunning = true;
+            gameStarted = true;
+            startScreenElement.classList.remove('show');
+            randomFood();
+        }
+
+        // Перезапуск игры
+        function restartGame() {
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:200',message:'restartGame called',data:{oldSnake:snake,oldVelocity:velocity,oldScore:score},timestamp:Date.now(),sessionId:'debug-session',runId:'post-fix',hypothesisId:'C,E'})}).catch(()=>{});
+            // #endregion
+            snake = [{x: 10, y: 10}];
+            velocity = {x: 0, y: 0};
+            score = 0;
+            scoreElement.textContent = score;
+            gameRunning = true;
+            gameOverElement.classList.remove('show');
+            randomFood();
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:208',message:'restartGame completed',data:{newSnake:snake,newVelocity:velocity,newScore:score,gameRunning:gameRunning},timestamp:Date.now(),sessionId:'debug-session',runId:'post-fix',hypothesisId:'C,E'})}).catch(()=>{});
+            // #endregion
+        }
+
+        // Управление клавиатурой
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning || !gameStarted) return;
+
+            // #region agent log
+            const oldVelocity = {x: velocity.x, y: velocity.y};
+            // #endregion
+
+            switch(e.key) {
+                case 'ArrowUp':
+                    if (velocity.y === 0) {
+                        velocity = {x: 0, y: -1};
+                    }
+                    break;
+                case 'ArrowDown':
+                    if (velocity.y === 0) {
+                        velocity = {x: 0, y: 1};
+                    }
+                    break;
+                case 'ArrowLeft':
+                    if (velocity.x === 0) {
+                        velocity = {x: -1, y: 0};
+                    }
+                    break;
+                case 'ArrowRight':
+                    if (velocity.x === 0) {
+                        velocity = {x: 1, y: 0};
+                    }
+                    break;
+            }
+
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:236',message:'Key pressed',data:{key:e.key,oldVelocity:oldVelocity,newVelocity:velocity,velocityChanged:oldVelocity.x!==velocity.x||oldVelocity.y!==velocity.y},timestamp:Date.now(),sessionId:'debug-session',runId:'post-fix',hypothesisId:'B,C'})}).catch(()=>{});
+            // #endregion
+        });
+
+        // Инициализация игрового цикла
+        // #region agent log
+        fetch('http://127.0.0.1:7243/ingest/7ac49f75-a4e8-4130-9c95-605b64000a04',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'index.html:239',message:'Game initialized',data:{snake:snake,velocity:velocity,food:food,score:score,gameRunning:gameRunning,gameStarted:gameStarted},timestamp:Date.now(),sessionId:'debug-session',runId:'post-fix',hypothesisId:'B,D'})}).catch(()=>{});
+        // #endregion
+        randomFood();
+        setInterval(() => {
+            updateGame();
+            drawGame();
+        }, 150);
+    </script>
+</body>
+</html>
